@@ -6,6 +6,14 @@ workers_dev = true
 [vars]
 GITHUB_REPO = "alann5245-crypto/ctd-075"
 
+[triggers]
+# Định thời chính xác từng giây qua Cloudflare Edge (06:15, 12:30, 20:45 giờ Việt Nam UTC+7):
+crons = [
+  "15 23 * * *",
+  "30 5 * * *",
+  "45 13 * * *",
+]
+
 # ============================================================================
 # HƯỚNG DẪN CÀI BIẾN MÔI TRƯỜNG (SECRETS) TRÊN CLOUDFLARE DASHBOARD:
 # Sau khi liên kết GitHub Repo với Cloudflare Workers & Pages:
@@ -14,8 +22,8 @@ GITHUB_REPO = "alann5245-crypto/ctd-075"
 # 1. ALLOWED_CHAT_ID         : ID Telegram cá nhân của bạn (ví dụ: "123456789")
 # 2. GITHUB_PAT              : Fine-grained PAT có quyền Contents: Read & Write trên repo ctd-075
 # 3. WEBHOOK_SECRET          : Mật khẩu tự chọn (ví dụ: "hermes-secret-2026") để bảo vệ webhook
-# 4. TELEGRAM_MAIN_BOT_TOKEN : Token của Bot cố định chính (nơi giao tiếp 2 chiều với Agent)
-# 5. TELEGRAM_BOT_TOKEN_1    : Token của Bot đầu vào số 1
-# 6. TELEGRAM_BOT_TOKEN_2    : Token của Bot đầu vào số 2
-# 7. TELEGRAM_BOT_TOKEN_3    : Token của Bot đầu vào số 3
+# 4. TELEGRAM_MAIN_BOT_TOKEN : Token của Bot cố định chính (Điều hành & Midday Check-in)
+# 5. TELEGRAM_BOT_TOKEN_1    : Token của Bot 1 (Bản tin Intel RSS Sáng/Tối & /rss)
+# 6. TELEGRAM_BOT_TOKEN_2    : Token của Bot 2 (Hỏi đáp chuyên sâu 15.580+ Knowledge Base)
+# 7. TELEGRAM_BOT_TOKEN_3    : Token của Bot 3 (Second Brain Capture & Research Bot)
 # ============================================================================

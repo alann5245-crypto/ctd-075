@@ -18,9 +18,14 @@ on:
         description: 'Target bot slot for reply (optional: MAIN_BOT, BOT_1, BOT_2, BOT_3)'
         required: false
         type: string
+      slot:
+        description: 'Explicit routine slot override (optional: MORNING, AFTERNOON, EVENING)'
+        required: false
+        type: string
   repository_dispatch:
     types:
       - telegram_webhook
+      - scheduled_routine
   issue_comment:
     types:
       - created
@@ -64,7 +69,9 @@ jobs:
             exit 1
           fi
           TARGET_REPO="${VAULT_REPO:-alann5245-crypto/Source}"
-          git clone --quiet --depth 1 --branch main "https://x-access-token:${VAULT_PAT}@github.com/${TARGET_REPO}.git" /tmp/vault >/dev/null 2>&1
+          AUTH_B64="$(printf 'x-access-token:%s' "${VAULT_PAT}" | base64 | tr -d '\n')"
+          git -c "http.https://github.com/.extraheader=AUTHORIZATION: basic ${AUTH_B64}" \
+            clone --quiet --depth 1 --branch main "https://github.com/${TARGET_REPO}.git" /tmp/vault >/dev/null 2>&1
           mkdir -p /tmp/vault/logs /tmp/vault/memory /tmp/gbrain_home
 
       - name: Compute Knowledge Base Fingerprint
@@ -78,7 +85,7 @@ jobs:
         uses: actions/cache@v5
         with:
           path: /tmp/gbrain_home/kb_fts.sqlite
-          key: ${{ runner.os }}-kb-fts-v1-${{ steps.kb_rev.outputs.rev }}
+          key: ${{ runner.os }}-kb-fts-v2-${{ steps.kb_rev.outputs.rev }}
 
       - name: Setup uv Runtime
         uses: astral-sh/setup-uv@v10.3.3
@@ -92,12 +99,14 @@ jobs:
         with:
           bun-version: "1.4.4"
 
-      - name: Cache Bun Global Packages
+      - name: Cache Bun Global Packages & GBrain CLI
         continue-on-error: true
         uses: actions/cache@v5
         with:
-          path: ~/.bun/install/cache
-          key: ${{ runner.os }}-bun144-gbrain-stable
+          path: |
+            ~/.bun/bin
+            ~/.bun/install
+          key: ${{ runner.os }}-bun144-gbrain-global-v2
 
       - name: Setup GBrain CLI
         continue-on-error: true
@@ -114,11 +123,9 @@ jobs:
               bun link
             fi
           fi
-          gbrain --version || true
 
       - name: Execute Autonomous Cycle
         env:
-          VAULT_PAT: ${{ secrets.VAULT_PAT }}
           VAULT_REPO: ${{ secrets.VAULT_REPO }}
           LLM_API_KEY: ${{ secrets.LLM_API_KEY }}
           LLM_API_KEY2: ${{ secrets.LLM_API_KEY2 }}
@@ -145,6 +152,7 @@ jobs:
           GBRAIN_EMBEDDING_MODEL: ${{ vars.GBRAIN_EMBEDDING_MODEL }}
           WORKFLOW_INPUT_PROMPT: ${{ inputs.prompt }}
           WORKFLOW_INPUT_BOT: ${{ inputs.bot }}
+          WORKFLOW_INPUT_SLOT: ${{ inputs.slot }}
           PYTHONUNBUFFERED: "1"
         run: |
           echo "Syncing state..."
@@ -153,20 +161,23 @@ jobs:
 
       - name: Conflict-Free Vault Sync-Out
         if: always() && steps.clone_vault.outcome == 'success'
+        env:
+          VAULT_PAT: ${{ secrets.VAULT_PAT }}
         run: |
           echo "Persisting state..."
           {
             cd /tmp/vault
+            AUTH_B64="$(printf 'x-access-token:%s' "${VAULT_PAT}" | base64 | tr -d '\n')"
             git config user.name "Hermes Agent"
             git config user.email "hermes-bot@users.noreply.github.com"
             for attempt in 1 2 3; do
               git add -A memory/ logs/
               git diff --staged --quiet || git commit -m "chore(state): sync memory and logs [skip ci]"
-              if git push origin main; then
+              if git -c "http.https://github.com/.extraheader=AUTHORIZATION: basic ${AUTH_B64}" push origin main; then
                 break
               fi
               sleep 2
-              git fetch --depth 1 origin main
+              git -c "http.https://github.com/.extraheader=AUTHORIZATION: basic ${AUTH_B64}" fetch --depth 1 origin main
               git reset --mixed FETCH_HEAD
             done
           } >/dev/null 2>&1
