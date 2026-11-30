@@ -23,4 +23,4 @@ A lightweight, stateless GitHub Actions runner and Cloudflare Worker Edge Gatewa
 
 MIT License
 
-Last active: 2026-11
+Last active: 2026-12
